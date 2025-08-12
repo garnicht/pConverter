@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # coding: utf-8
 
-# In[ ]:
+# In[1]:
 
 
 import pandas as pd
@@ -11,7 +11,7 @@ from weclapp_api_v2 import create_article, get_article_id
 import re
 
 
-# In[ ]:
+# In[2]:
 
 
 def detect_encoding(file_path):
@@ -30,7 +30,7 @@ def detect_encoding(file_path):
     raise ValueError("Could not determine the encoding of the CSV file")
 
 
-# In[ ]:
+# In[3]:
 
 
 def handle_columns(df):
@@ -50,10 +50,10 @@ def handle_columns(df):
         return df
 
     except Exception as e:
-        print(e)
+        raise e
 
 
-# In[ ]:
+# In[4]:
 
 
 def get_grid_type_and_colour(df_grouped):
@@ -74,7 +74,7 @@ def get_grid_type_and_colour(df_grouped):
     return typ,colour
 
 
-# In[ ]:
+# In[5]:
 
 
 def solve_sm4_case():
@@ -109,7 +109,7 @@ def solve_sm4_case():
             print(f"Anzahl der SM4 Schränke und prepared Grids in '{kopfartikelnummer}':",sm4_sum, f"\nAnzahl der reduzierten normalen Grids in '{kopfartikelnummer}':",minimum_grid)
 
 
-# In[ ]:
+# In[6]:
 
 
 def check_special_colours(df):
@@ -143,19 +143,33 @@ def check_special_colours(df):
         print(f"An error occured in function 'check_special_colours()':{e}")
 
 
+# In[7]:
+
+
+def get_lock_6(df):
+    try:
+        mask = df["OFML Variant Code"].str.contains("OptionLock.Lock=6",na=False)
+        df.loc[mask,"Article No."] = df.loc[mask,"Article No."].str.replace(r"0(?=[A-Za-z]{2}$)","6", regex=True)
+        print(f"{mask.sum()} Cupboards mit lock6 gefunden und angepasst.")
+    
+    except Exception as e:
+        print("Error in get_lock_6()")
+        raise
+
+
 # # Script starts here
 
-# In[ ]:
+# In[8]:
 
 
 ## for developing
-#pd.set_option('display.max_columns', None)
-#pd.set_option('display.max_colwidth', None)
-#pd.reset_option('display.max_columns')
-#pd.reset_option('display.max_colwidth')
+# pd.set_option('display.max_columns', None)
+# pd.set_option('display.max_colwidth', None)
+# pd.reset_option('display.max_columns')
+# pd.reset_option('display.max_colwidth')
 
 
-# In[ ]:
+# In[9]:
 
 
 # create article in WC and create csv for wizard if needed
@@ -174,11 +188,12 @@ for file in os.listdir():
         # get rid of empty Strings
         artikelliste_df = artikelliste_df.apply(lambda x: x.replace("", None))
         
+        get_lock_6(artikelliste_df)
         check_special_colours(artikelliste_df)
-
+        
         # query and group
         artikelliste_df_grouped = artikelliste_df.groupby("Article No.")["Quantity"].sum().reset_index()
-        
+
         # handle columns
         artikelliste_df_grouped = handle_columns(artikelliste_df_grouped)
         
@@ -207,10 +222,11 @@ for file in os.listdir():
             print(f"Error with create_article function. Code: {e}")
         
         # # create finished csvs
-        artikelliste_df_grouped.to_csv(f"finished_{kopfartikelnummer}.csv", index=False, sep=";", encoding="ISO-8859-1")
+        artikelliste_df_grouped.rename(columns={"articleNumber":"artikelnummer"},inplace=True)
+        artikelliste_df_grouped.to_csv(f"finished_{kopfartikelnummer}.csv", index=False, sep=";", encoding="UTF-8")
 
 
-# In[ ]:
+# In[10]:
 
 
 # prototyp um converter movable zu machen
@@ -263,7 +279,7 @@ for file in os.listdir():
 #         artikelliste_df_grouped.to_csv(f"{path_to_dir_with_csv}/finished_{kopfartikelnummer}.csv", index=False, sep=";", encoding="ISO-8859-1")
 
 
-# In[ ]:
+# In[11]:
 
 
 input("\nPress Enter to finish the script")

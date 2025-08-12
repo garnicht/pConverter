@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # coding: utf-8
 
-# In[1]:
+# In[ ]:
 
 
 import pandas as pd
@@ -11,7 +11,7 @@ from weclapp_api_v2 import create_article, get_article_id
 import re
 
 
-# In[2]:
+# In[ ]:
 
 
 def detect_encoding(file_path):
@@ -30,7 +30,7 @@ def detect_encoding(file_path):
     raise ValueError("Could not determine the encoding of the CSV file")
 
 
-# In[3]:
+# In[ ]:
 
 
 def handle_columns(df):
@@ -53,7 +53,7 @@ def handle_columns(df):
         raise e
 
 
-# In[4]:
+# In[ ]:
 
 
 def get_grid_type_and_colour(df_grouped):
@@ -74,7 +74,7 @@ def get_grid_type_and_colour(df_grouped):
     return typ,colour
 
 
-# In[5]:
+# In[ ]:
 
 
 def solve_sm4_case():
@@ -109,7 +109,7 @@ def solve_sm4_case():
             print(f"Anzahl der SM4 Schränke und prepared Grids in '{kopfartikelnummer}':",sm4_sum, f"\nAnzahl der reduzierten normalen Grids in '{kopfartikelnummer}':",minimum_grid)
 
 
-# In[6]:
+# In[ ]:
 
 
 def check_special_colours(df):
@@ -143,7 +143,7 @@ def check_special_colours(df):
         print(f"An error occured in function 'check_special_colours()':{e}")
 
 
-# In[7]:
+# In[ ]:
 
 
 def get_lock_6(df):
@@ -159,7 +159,7 @@ def get_lock_6(df):
 
 # # Script starts here
 
-# In[8]:
+# In[ ]:
 
 
 ## for developing
@@ -169,7 +169,7 @@ def get_lock_6(df):
 # pd.reset_option('display.max_colwidth')
 
 
-# In[9]:
+# In[ ]:
 
 
 # create article in WC and create csv for wizard if needed
@@ -226,7 +226,7 @@ for file in os.listdir():
         artikelliste_df_grouped.to_csv(f"finished_{kopfartikelnummer}.csv", index=False, sep=";", encoding="UTF-8")
 
 
-# In[10]:
+# In[ ]:
 
 
 # prototyp um converter movable zu machen
@@ -279,7 +279,7 @@ for file in os.listdir():
 #         artikelliste_df_grouped.to_csv(f"{path_to_dir_with_csv}/finished_{kopfartikelnummer}.csv", index=False, sep=";", encoding="ISO-8859-1")
 
 
-# In[11]:
+# In[ ]:
 
 
 input("\nPress Enter to finish the script")

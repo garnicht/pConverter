@@ -18,7 +18,7 @@ load_dotenv(dotenv_path=env_file_path, override=True)
 
 # In[ ]:
 
-def create_article(article_number, article_name, dics_to_upload):
+def create_article(article_number, article_name, dics_to_upload, net_weight):
     url = "https://degridstudio.weclapp.com/webapp/api/v2/article"
     token = os.getenv("weclapp_token")
     headers = {"AuthenticationToken" : token,
@@ -32,7 +32,8 @@ def create_article(article_number, article_name, dics_to_upload):
                'useSalesBillOfMaterialItemPrices': False,           # Unterpositionen mit Preisen für Verkauf
                'useSalesBillOfMaterialItemPricesForPurchase': True, # Unterpositionen mit Preisen für Einkauf
                'useSalesBillOfMaterialSubitemCosts': True,          # Unterpositionen mit Kosten im Verkauf 
-               "salesBillOfMaterialItems" : dics_to_upload}         # Verkaufstückliste upload mit den einzelnen Artikeln input = articlename und quantity
+               "salesBillOfMaterialItems" : dics_to_upload,         # Verkaufstückliste upload mit den einzelnen Artikeln input = articlename und quantity
+               "articleNetWeight" : net_weight}                     # Summe nettogewicht der Konfi
     re = requests.post(url=url,headers=headers,json=content)
 
     if re.status_code == 201:

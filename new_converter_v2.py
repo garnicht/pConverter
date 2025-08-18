@@ -157,6 +157,24 @@ def get_lock_6(df):
         raise
 
 
+# In[ ]:
+
+
+def calculate_net_weight(df):
+    try:
+        df["net_weight"] = df["Long Text"].str.extract(r"Gewicht:\s*([\d.,]+)\s*kg")
+        df["net_weight"] = df["net_weight"].str.replace(",", ".", regex=False)
+        df["net_weight"] = df["net_weight"].astype(float)
+        df["total_weight"] = df["net_weight"] * df["Quantity"].astype(float)
+        net_weight_sum = df["total_weight"].sum().round(2)
+        print(f"Kalkuliertes Nettogewicht der Konfi {kopfartikelnummer} ist {net_weight_sum} kg")
+
+        return net_weight_sum
+    except Exception as e:
+        print("Error in calculate_weight()")
+        print(e) 
+
+
 # # Script starts here
 
 # In[ ]:
@@ -213,11 +231,11 @@ for file in os.listdir():
 
         #create article in weclapp and upload Stückliste
         try:
-
+            net_weight = calculate_net_weight(artikelliste_df)
             dics_to_upload = artikelliste_df_grouped[["articleId","quantity"]].to_dict(orient="records")
             article_number = kopfartikelnummer
             article_name = input(f"Wie lautet der Artikelname von {article_number}:")
-            create_article(kopfartikelnummer, article_name, dics_to_upload)
+            create_article(kopfartikelnummer, article_name, dics_to_upload, net_weight)
         except Exception as e:
             print(f"Error with create_article function. Code: {e}")
         

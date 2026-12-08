@@ -34,18 +34,14 @@ def detect_encoding(file_path):
 
 
 def handle_columns(df):
-    columns_to_keep = ["article_no.","quantity"]
-    
+    # alle Spaltenüberschriften in snake_case + Kleinschreibung, z.B. OFML Variant Code -> ofml_variant_code
     try: 
-        df.columns = df.columns.str.lower().str.replace(' ', '_')
-        df = df.loc[:,columns_to_keep]
-        df.insert(0,"kopfartikelnummer",np.nan)
-        df.insert(1,"kopfartikelname",np.nan)
-        df.insert(2,"kopfartikelbeschreibung",np.nan)
-        df.insert(3,"artikelname",np.nan)
-        df.insert(4,"artikelbeschreibung",np.nan)
-        df.insert(5,"positionsnummer",np.nan)
-        df.rename(columns={"article_no.":"articleNumber"},inplace=True)
+        df.columns = (df.columns.str.strip()
+                                .str.lower()
+                                .str.replace(r"[^a-z0-9]+", "_", regex=True)
+                                .str.strip("_"))
+        # Artikelnummer einheitlich article_number nennen (pCon neu: Article Number, pCon alt: Article No.)
+        df = df.rename(columns={"article_no": "article_number"})
 
         return df
 
@@ -57,15 +53,15 @@ def handle_columns(df):
 
 
 def get_grid_type_and_colour(df_grouped):
-    dummy = df_grouped[df_grouped["articleNumber"].str.startswith(("G.", "GF"))]
+    dummy = df_grouped[df_grouped["article_number"].str.startswith(("G.", "GF"))]
     
-    typ = dummy.iloc[0]["articleNumber"].split(".")[0]
+    typ = dummy.iloc[0]["article_number"].split(".")[0]
 
-    if dummy.iloc[0]["articleNumber"].split(".")[1] == "NRB":    # hier zu NRB geändert
+    if dummy.iloc[0]["article_number"].split(".")[1] == "NRB":    # hier zu NRB geändert
         colour = "NRB"
-    elif dummy.iloc[0]["articleNumber"].split(".")[1] == "NG":
+    elif dummy.iloc[0]["article_number"].split(".")[1] == "NG":
         colour = "NG"
-    elif dummy.iloc[0]["articleNumber"].split(".")[1] == "NW":
+    elif dummy.iloc[0]["article_number"].split(".")[1] == "NW":
         colour = "NW"
     
     else:
@@ -79,19 +75,19 @@ def get_grid_type_and_colour(df_grouped):
 
 def solve_sm4_case():
     # test SM4
-    if not artikelliste_df_grouped[artikelliste_df_grouped["articleNumber"].str.startswith("SM4")].empty:
+    if not artikelliste_df_grouped[artikelliste_df_grouped["article_number"].str.startswith("SM4")].empty:
         
-        grids_grouped = artikelliste_df_grouped[artikelliste_df_grouped["articleNumber"].str.startswith(("G.", "GF"))]
+        grids_grouped = artikelliste_df_grouped[artikelliste_df_grouped["article_number"].str.startswith(("G.", "GF"))]
         
         # calc sm4 sum
-        sm4_filter = artikelliste_df_grouped['articleNumber'].str.startswith('SM4')
+        sm4_filter = artikelliste_df_grouped['article_number'].str.startswith('SM4')
         sm4_quantities = artikelliste_df_grouped.loc[sm4_filter, 'quantity']
         sm4_sum = sm4_quantities.sum()
         
         minimum_grid = sm4_sum * 2
 
         # test existing Grids and their colours 
-        if artikelliste_df_grouped[artikelliste_df_grouped["articleNumber"].str.startswith(("G.", "GF"))].shape[0] > 1:
+        if artikelliste_df_grouped[artikelliste_df_grouped["article_number"].str.startswith(("G.", "GF"))].shape[0] > 1:
             print(f"The Cubes in {kopfartikelnummer} configuration do have different colours or are mixed with flame retardned and normal. The special case SM4 is gonna be ignored now. Be aware.")
         
         elif (grids_grouped["quantity"] < minimum_grid).any():                 
@@ -99,12 +95,12 @@ def solve_sm4_case():
         
         else:            
             # normale Grids minus 2 * sm4 sum
-            artikelliste_df_grouped.loc[artikelliste_df_grouped["articleNumber"].str.startswith(("G.", "GF")), "quantity"] -= (2*sm4_sum)
+            artikelliste_df_grouped.loc[artikelliste_df_grouped["article_number"].str.startswith(("G.", "GF")), "quantity"] -= (2*sm4_sum)
 
             # spezielle Grid + 1 je nach farbe
             typ, colour = get_grid_type_and_colour(artikelliste_df_grouped)
             article_number = typ + "." + colour + "_SM4"
-            artikelliste_df_grouped.loc[len(artikelliste_df_grouped)+1]  = {"kopfartikelnummer":kopfartikelnummer, "articleNumber":article_number , "quantity":sm4_sum}
+            artikelliste_df_grouped.loc[len(artikelliste_df_grouped)+1]  = {"kopfartikelnummer":kopfartikelnummer, "article_number":article_number , "quantity":sm4_sum}
 
             print(f"Anzahl der SM4 Schränke und prepared Grids in '{kopfartikelnummer}':",sm4_sum, f"\nAnzahl der reduzierten normalen Grids in '{kopfartikelnummer}':",minimum_grid)
 
@@ -115,26 +111,26 @@ def solve_sm4_case():
 def check_special_colours(df):
     try:
         
-        if not df[df["OFML Variant Code"].str.contains("remixcollection|guestcollection|CollectionVeneer|CollectionColor",na=False)].empty:
+        if not df[df["ofml_variant_code"].str.contains("remixcollection|guestcollection|CollectionVeneer|CollectionColor",na=False)].empty:
             
             pattern = r'Colors=[a-z]+([0-9]{2,})'
-            mask = df["OFML Variant Code"].str.contains("remixcollection|guestcollection|CollectionVeneer|CollectionColor", na=False)
+            mask = df["ofml_variant_code"].str.contains("remixcollection|guestcollection|CollectionVeneer|CollectionColor", na=False)
 
             for idx, row in df[mask].iterrows():
-                ofml_code = row["OFML Variant Code"]
+                ofml_code = row["ofml_variant_code"]
                 match = re.search(pattern, ofml_code)
 
                 if match:
                     extracted_value = match.group(1)
                     
                     # special case because filz / felt does already have a number at the end
-                    if df.at[idx,"Article No."].startswith("PF"):
-                        df.at[idx,"Article No."] = str(row["Article No."]) + "_" + extracted_value
-                        print(f"Reihe {idx} wird zu Sondervariante {df.at[idx,"Article No."]}")
+                    if df.at[idx,"article_number"].startswith("PF"):
+                        df.at[idx,"article_number"] = str(row["article_number"]) + "_" + extracted_value
+                        print(f"Reihe {idx} wird zu Sondervariante {df.at[idx,"article_number"]}")
                          
                     else:
-                        df.at[idx,"Article No."] = str(row["Article No."]) + extracted_value
-                        print(f"Reihe {idx} wird zu Sondervariante {df.at[idx,"Article No."]}")
+                        df.at[idx,"article_number"] = str(row["article_number"]) + extracted_value
+                        print(f"Reihe {idx} wird zu Sondervariante {df.at[idx,"article_number"]}")
                     
                 else:
                     print(f"Index: {idx}, No match found")
@@ -148,8 +144,8 @@ def check_special_colours(df):
 
 def get_lock_6(df):
     try:
-        mask = df["OFML Variant Code"].str.contains("OptionLock.Lock=6",na=False)
-        df.loc[mask,"Article No."] = df.loc[mask,"Article No."].str.replace(r"0(?=[A-Za-z]{2}$)","6", regex=True)
+        mask = df["ofml_variant_code"].str.contains("OptionLock.Lock=6",na=False)
+        df.loc[mask,"article_number"] = df.loc[mask,"article_number"].str.replace(r"0(?=[A-Za-z]{2}$)","6", regex=True)
         print(f"{mask.sum()} Cupboards mit lock6 gefunden und angepasst.")
     
     except Exception as e:
@@ -162,10 +158,10 @@ def get_lock_6(df):
 
 def calculate_net_weight(df):
     try:
-        df["net_weight"] = df["Long Text"].str.extract(r"Gewicht:\s*([\d.,]+)\s*kg")
+        df["net_weight"] = df["long_text"].str.extract(r"Gewicht:\s*([\d.,]+)\s*kg")
         df["net_weight"] = df["net_weight"].str.replace(",", ".", regex=False)
         df["net_weight"] = df["net_weight"].astype(float)
-        df["total_weight"] = df["net_weight"] * df["Quantity"].astype(float)
+        df["total_weight"] = df["net_weight"] * df["quantity"].astype(float)
         net_weight_sum = df["total_weight"].sum().round(2)
         print(f"Kalkuliertes Nettogewicht der Konfi {kopfartikelnummer} ist {net_weight_sum} kg")
 
@@ -202,6 +198,9 @@ for file in os.listdir():
             artikelliste_df = pd.read_csv(file, sep=";", encoding=encoding)
         except Exception as e:
             print(e)
+
+        # handle columns: alle Spaltenüberschriften einheitlich in snake_case + Kleinschreibung
+        artikelliste_df = handle_columns(artikelliste_df)
         
         # get rid of empty Strings
         artikelliste_df = artikelliste_df.apply(lambda x: x.replace("", None))
@@ -210,13 +209,18 @@ for file in os.listdir():
         check_special_colours(artikelliste_df)
         
         # query and group
-        artikelliste_df_grouped = artikelliste_df.groupby("Article No.")["Quantity"].sum().reset_index()
+        artikelliste_df_grouped = artikelliste_df.groupby("article_number")["quantity"].sum().reset_index()
 
-        # handle columns
-        artikelliste_df_grouped = handle_columns(artikelliste_df_grouped)
+        # leere Spalten für die finished_csv vor article_number und quantity einfügen
+        artikelliste_df_grouped.insert(0,"kopfartikelnummer",np.nan)
+        artikelliste_df_grouped.insert(1,"kopfartikelname",np.nan)
+        artikelliste_df_grouped.insert(2,"kopfartikelbeschreibung",np.nan)
+        artikelliste_df_grouped.insert(3,"artikelname",np.nan)
+        artikelliste_df_grouped.insert(4,"artikelbeschreibung",np.nan)
+        artikelliste_df_grouped.insert(5,"positionsnummer",np.nan)
         
         # handle artikelnummer '0' & 'AP'
-        artikelliste_df_grouped = artikelliste_df_grouped.query("articleNumber != '0' and articleNumber != 'AP' ")
+        artikelliste_df_grouped = artikelliste_df_grouped.query("article_number != '0' and article_number != 'AP' ")
 
         artikelliste_df_grouped["kopfartikelnummer"] = kopfartikelnummer
 
@@ -227,7 +231,7 @@ for file in os.listdir():
         except Exception as e:
             print(e)
         
-        artikelliste_df_grouped["articleId"] = artikelliste_df_grouped["articleNumber"].apply(get_article_id)
+        artikelliste_df_grouped["articleId"] = artikelliste_df_grouped["article_number"].apply(get_article_id)
 
         #create article in weclapp and upload Stückliste
         try:
@@ -240,7 +244,7 @@ for file in os.listdir():
             print(f"Error with create_article function. Code: {e}")
         
         # # create finished csvs
-        artikelliste_df_grouped.rename(columns={"articleNumber":"artikelnummer"},inplace=True)
+        artikelliste_df_grouped = artikelliste_df_grouped.rename(columns={"article_number":"artikelnummer"})
         artikelliste_df_grouped.to_csv(f"finished_{kopfartikelnummer}.csv", index=False, sep=";", encoding="UTF-8")
 
 
